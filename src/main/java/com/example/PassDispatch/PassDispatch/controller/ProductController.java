@@ -5,6 +5,7 @@ import com.example.PassDispatch.PassDispatch.dto.product.request.CreateProductDT
 import com.example.PassDispatch.PassDispatch.dto.product.request.UpdateStockDTO;
 import com.example.PassDispatch.PassDispatch.dto.product.response.GetProductDTO;
 import com.example.PassDispatch.PassDispatch.service.ProductService;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,7 +40,7 @@ public class ProductController {
     }
 
     @PostMapping
-    public ResponseEntity<ResourceUpdateDTO> createProduct(@RequestBody CreateProductDTO createProductDTO) {
+    public ResponseEntity<ResourceUpdateDTO> createProduct(@Valid @RequestBody CreateProductDTO createProductDTO) {
         log.atInfo().setMessage("Request received at createProduct").log();
         GetProductDTO created = productService.createProduct(createProductDTO);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -49,7 +50,7 @@ public class ProductController {
     @PatchMapping("/{id}/stock")
     public ResponseEntity<ResourceUpdateDTO> updateStock(
             @PathVariable Long id,
-            @RequestBody UpdateStockDTO updateStockDTO
+            @Valid @RequestBody UpdateStockDTO updateStockDTO
     ) {
         log.atInfo().setMessage("Request received to update stock for Product ID {}").addArgument(id).log();
         GetProductDTO updated = productService.updateStock(id, updateStockDTO);

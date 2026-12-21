@@ -71,6 +71,14 @@ public class DispatchRuleServiceImpl implements DispatchRuleService {
     }
 
     @Override
+    public ResponseListDTO getAllRules(int pageNo, int pageSize) {
+        Page<GetDispatchRuleDTO> page = dispatchRuleRepository
+                .findAll(PageRequest.of(pageNo, pageSize))
+                .map(this::toDTO);
+        return new ResponseListDTO(page);
+    }
+
+    @Override
     public ResponseListDTO getDefaultRules(int pageNo, int pageSize) {
         Page<GetDispatchRuleDTO> page = dispatchRuleRepository
                 .findByBankIsNull(PageRequest.of(pageNo, pageSize))

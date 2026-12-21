@@ -4,6 +4,7 @@ import com.example.PassDispatch.PassDispatch.dto.ResourceUpdateDTO;
 import com.example.PassDispatch.PassDispatch.dto.dispachter.request.CreateDispatcherDTO;
 import com.example.PassDispatch.PassDispatch.dto.dispachter.response.GetDispatcherDTO;
 import com.example.PassDispatch.PassDispatch.service.DispatcherService;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +34,7 @@ public class DispatcherController {
     }
 
     @PostMapping
-    public ResponseEntity<ResourceUpdateDTO> createDispatcher(@RequestBody CreateDispatcherDTO createDispatcherDTO){
+    public ResponseEntity<ResourceUpdateDTO> createDispatcher(@Valid @RequestBody CreateDispatcherDTO createDispatcherDTO){
         log.atInfo().setMessage("Request received at createDispatcher").log();
         GetDispatcherDTO getDispatcherDTO = dispatcherService.createDispatcher(createDispatcherDTO);
         return ResponseEntity.status(HttpStatus.CREATED).body(new ResourceUpdateDTO(HttpStatus.CREATED.value(), "New Dispatcher Created", getDispatcherDTO));

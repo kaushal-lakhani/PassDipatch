@@ -32,27 +32,47 @@ public class OrderTrackingScheduler {
 
     @Scheduled(fixedDelayString = "${app.tracking.sync-interval-ms:60000}")
     public void syncOrderTrackingStatuses() {
+        List<DispatchOrder> pendingRetries = dispatchOrderRepository
+                .findByStatusAndDispatcherIsNotNull(OrderStatus.RECEIVED);
+
         List<DispatchOrder> activeOrders = dispatchOrderRepository
                 .findByStatusInAndTrackingIdIsNotNull(TRACKABLE_STATUSES);
 
-        if (activeOrders.isEmpty()) {
-            log.atInfo().setMessage("Tracking sync tick: 0 active orders to sync").log();
+        if (pendingRetries.isEmpty() && activeOrders.isEmpty()) {
+            log.atInfo().setMessage("Tracking sync tick: 0 pending retries, 0 active orders to sync").log();
             return;
         }
 
-        log.atInfo().setMessage("Tracking sync started for {} active orders")
-                .addArgument(activeOrders.size())
-                .log();
+        if (!pendingRetries.isEmpty()) {
+            log.atInfo().setMessage("Retrying dispatch for {} RECEIVED orders")
+                    .addArgument(pendingRetries.size())
+                    .log();
+            for (DispatchOrder order : pendingRetries) {
+                try {
+                    dispatchOrderService.retryDispatch(order.getOrderId());
+                } catch (Exception ex) {
+                    log.atWarn().setMessage("Retry dispatch error for order {}: {}")
+                            .addArgument(order.getOrderId())
+                            .addArgument(ex.getMessage())
+                            .log();
+                }
+            }
+        }
 
-        for (DispatchOrder order : activeOrders) {
-            try {
-                dispatchOrderService.trackOrder(order.getOrderId());
-            } catch (Exception ex) {
-                log.atWarn().setMessage("Failed to sync tracking for order {} (trackingId={}): {}")
-                        .addArgument(order.getOrderId())
-                        .addArgument(order.getTrackingId())
-                        .addArgument(ex.getMessage())
-                        .log();
+        if (!activeOrders.isEmpty()) {
+            log.atInfo().setMessage("Tracking sync started for {} active orders")
+                    .addArgument(activeOrders.size())
+                    .log();
+            for (DispatchOrder order : activeOrders) {
+                try {
+                    dispatchOrderService.trackOrder(order.getOrderId());
+                } catch (Exception ex) {
+                    log.atWarn().setMessage("Failed to sync tracking for order {} (trackingId={}): {}")
+                            .addArgument(order.getOrderId())
+                            .addArgument(order.getTrackingId())
+                            .addArgument(ex.getMessage())
+                            .log();
+                }
             }
         }
     }

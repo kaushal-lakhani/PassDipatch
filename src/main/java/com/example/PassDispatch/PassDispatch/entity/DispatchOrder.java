@@ -64,6 +64,9 @@ public class DispatchOrder {
     private String failureReason;
 
     @Column(nullable = false)
+    private int retryCount = 0;
+
+    @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt;

@@ -19,6 +19,8 @@ public interface DispatchOrderRepository extends JpaRepository<DispatchOrder, Lo
 
     List<DispatchOrder> findByStatusInAndTrackingIdIsNotNull(Collection<OrderStatus> statuses);
 
+    List<DispatchOrder> findByStatusAndDispatcherIsNotNull(OrderStatus status);
+
     long countByDispatcherDispatcherIdAndStatusIn(Long dispatcherId, Collection<OrderStatus> statuses);
 
     @Query(value = """

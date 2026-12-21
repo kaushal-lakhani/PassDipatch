@@ -5,6 +5,7 @@ import com.example.PassDispatch.PassDispatch.dto.bank.request.CreateBankDTO;
 import com.example.PassDispatch.PassDispatch.dto.bank.response.GeneratedApiKeyDTO;
 import com.example.PassDispatch.PassDispatch.dto.bank.response.GetBankDTO;
 import com.example.PassDispatch.PassDispatch.service.BankService;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,7 +35,7 @@ public class BankController {
     }
 
     @PostMapping
-    public ResponseEntity<ResourceUpdateDTO> createBank(@RequestBody CreateBankDTO createBankDTO) {
+    public ResponseEntity<ResourceUpdateDTO> createBank(@Valid @RequestBody CreateBankDTO createBankDTO) {
         log.atInfo().setMessage("Request received at createBank").log();
         GetBankDTO getBankDTO = bankService.createBank(createBankDTO);
         return ResponseEntity.status(HttpStatus.CREATED).body(new ResourceUpdateDTO(HttpStatus.CREATED.value(), "New Bank Created", getBankDTO));

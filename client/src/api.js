@@ -48,6 +48,8 @@ export const bankApi = {
 }
 
 export const ruleApi = {
+  listAll: (pageNo = 0, pageSize = 5) =>
+    apiClient.get('/dispatch-rule', { params: { pageNo, pageSize } }),
   listDefault: (pageNo = 0, pageSize = 5) =>
     apiClient.get('/dispatch-rule/default', { params: { pageNo, pageSize } }),
   listByBank: (bankId, pageNo = 0, pageSize = 5) =>

@@ -6,6 +6,7 @@ target/
 !**/src/test/**/target/
 *.log
 logs/
+mock-servers/*_orders.json
 
 ### Node / React / Vite (client/) ###
 node_modules/

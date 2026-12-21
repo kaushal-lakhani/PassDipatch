@@ -35,6 +35,7 @@ public class GetDispatchOrderDTO {
     private String trackingId;
     private String trackingUrl;
     private String failureReason;
+    private int retryCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime dispatchedAt;

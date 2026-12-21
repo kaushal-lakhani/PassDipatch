@@ -128,13 +128,10 @@ public class DispatchOrderServiceImpl implements DispatchOrderService {
             order.setDispatchedAt(now);
             order.setUpdatedAt(now);
         } else {
-            order.setStatus(OrderStatus.FAILED);
+            // Keep status as RECEIVED with chosen dispatcher so scheduler can retry up to 3 times
+            order.setStatus(OrderStatus.RECEIVED);
             order.setFailureReason(response != null ? response.getMessage() : "Empty response from dispatcher");
             order.setUpdatedAt(now);
-
-            product.setStockQuantity(product.getStockQuantity() + 1);
-            product.setUpdatedAt(now);
-            productRepository.save(product);
         }
 
         dispatchOrderRepository.save(order);
@@ -189,9 +186,60 @@ public class DispatchOrderServiceImpl implements DispatchOrderService {
 
     @Override
     @Transactional
+    public GetDispatchOrderDTO retryDispatch(Long id) {
+        DispatchOrder order = findOrderOrThrow(id);
+        if (order.getStatus() != OrderStatus.RECEIVED || order.getDispatcher() == null) {
+            return toDTO(order);
+        }
+
+        int attempt = order.getRetryCount() + 1;
+        order.setRetryCount(attempt);
+        Dispatcher dispatcher = order.getDispatcher();
+
+        DispatcherClient client = dispatcherClientFactory.getClient(dispatcher);
+        DispatchResponse response = client.dispatch(order, dispatcher);
+
+        LocalDateTime now = LocalDateTime.now();
+        if (response != null && response.isSuccess()) {
+            order.setTrackingId(response.getTrackingId());
+            order.setStatus(response.getStatus() != null ? response.getStatus() : OrderStatus.DISPATCHED);
+            order.setDispatchedAt(now);
+            order.setFailureReason(null);
+            order.setUpdatedAt(now);
+            log.atInfo().setMessage("Retry #{} succeeded for order {} -> trackingId={}")
+                    .addArgument(attempt).addArgument(id).addArgument(order.getTrackingId()).log();
+        } else {
+            String reason = response != null ? response.getMessage() : "Empty response from dispatcher";
+            if (attempt >= 3) {
+                order.setStatus(OrderStatus.FAILED);
+                order.setFailureReason("Failed after 3 retries due to dispatcher issue: " + reason);
+                order.setUpdatedAt(now);
+
+                Product product = order.getProduct();
+                product.setStockQuantity(product.getStockQuantity() + 1);
+                product.setUpdatedAt(now);
+                productRepository.save(product);
+
+                log.atError().setMessage("Order {} marked FAILED after {} retries: {}")
+                        .addArgument(id).addArgument(attempt).addArgument(reason).log();
+            } else {
+                order.setStatus(OrderStatus.RECEIVED);
+                order.setFailureReason(reason);
+                order.setUpdatedAt(now);
+                log.atWarn().setMessage("Retry #{} failed for order {}, keeping RECEIVED: {}")
+                        .addArgument(attempt).addArgument(id).addArgument(reason).log();
+            }
+        }
+
+        dispatchOrderRepository.save(order);
+        return toDTO(order);
+    }
+
+    @Override
+    @Transactional
     public GetDispatchOrderDTO cancelOrder(Long id) {
         DispatchOrder order = findOrderOrThrow(id);
-        if (order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.CANCELLED) {
+        if (order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.FAILED) {
             throw new BaseException(
                     HttpStatus.BAD_REQUEST,
                     "Cannot cancel order in status " + order.getStatus(),
@@ -287,6 +335,7 @@ public class DispatchOrderServiceImpl implements DispatchOrderService {
                 order.getTrackingId(),
                 "/dispatch-order/" + order.getOrderId() + "/track",
                 order.getFailureReason(),
+                order.getRetryCount(),
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
                 order.getDispatchedAt(),

@@ -7,6 +7,7 @@ import com.example.PassDispatch.PassDispatch.exception.BaseException;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.TrackingStatusResponse;
 import com.example.PassDispatch.PassDispatch.service.BankService;
 import com.example.PassDispatch.PassDispatch.service.DispatchOrderService;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -50,7 +51,7 @@ public class DispatchOrderController {
     @PostMapping
     public ResponseEntity<ResourceUpdateDTO> createOrder(
             @RequestHeader(value = "X-API-Key", required = false) String apiKey,
-            @RequestBody CreateDispatchOrderDTO dto
+            @Valid @RequestBody CreateDispatchOrderDTO dto
     ) {
         log.atInfo().setMessage("Request received at createOrder").log();
         if (apiKey != null && !apiKey.isBlank() && !bankService.verifyApiKey(dto.getBankId(), apiKey)) {

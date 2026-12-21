@@ -14,6 +14,8 @@ public interface DispatchOrderService {
 
     TrackingStatusResponse trackOrder(Long id);
 
+    GetDispatchOrderDTO retryDispatch(Long id);
+
     GetDispatchOrderDTO cancelOrder(Long id);
 
     void verifyOrderOwnership(Long orderId, String bankCode);

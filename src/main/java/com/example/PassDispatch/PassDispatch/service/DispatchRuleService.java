@@ -12,6 +12,8 @@ public interface DispatchRuleService {
 
     GetDispatchRuleDTO createBankRule(Long bankId, CreateDispatchRuleDTO dto);
 
+    ResponseListDTO getAllRules(int pageNo, int pageSize);
+
     ResponseListDTO getDefaultRules(int pageNo, int pageSize);
 
     ResponseListDTO getBankRules(Long bankId, int pageNo, int pageSize);

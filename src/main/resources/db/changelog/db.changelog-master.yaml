@@ -17,3 +17,5 @@ databaseChangeLog:
       file: db/changelog/changes/008-add-delivered-on-to-dispatch-orders.yaml
   - include:
       file: db/changelog/changes/009-add-api-key-to-banks.yaml
+  - include:
+      file: db/changelog/changes/010-add-retry-count-to-dispatch-orders.yaml

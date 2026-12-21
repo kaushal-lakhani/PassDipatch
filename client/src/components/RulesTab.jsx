@@ -9,8 +9,12 @@ import { Badge } from './ui/Badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/Table'
 
 export default function RulesTab({ notify }) {
-  const [scope, setScope] = useState('default')
-  const [bankId, setBankId] = useState('')
+  const [createScope, setCreateScope] = useState('default')
+  const [createBankId, setCreateBankId] = useState('')
+
+  const [viewFilter, setViewFilter] = useState('all')
+  const [filterBankId, setFilterBankId] = useState('')
+
   const [page, setPage] = useState({ items: [], totalItems: 0, totalPages: 0, currentPage: 0, pageSize: 5 })
   const [loading, setLoading] = useState(false)
 
@@ -21,17 +25,21 @@ export default function RulesTab({ notify }) {
     priority: 1
   })
 
-  const loadRules = async (pageNo = 0) => {
-    if (scope === 'bank' && !bankId) {
+  const loadRules = async (pageNo = 0, targetFilter = viewFilter, targetBankId = filterBankId) => {
+    if (targetFilter === 'bank' && !targetBankId) {
       setPage({ items: [], totalItems: 0, totalPages: 0, currentPage: 0, pageSize: 5 })
       return
     }
     setLoading(true)
     try {
-      const data =
-        scope === 'default'
-          ? await ruleApi.listDefault(pageNo, 5)
-          : await ruleApi.listByBank(bankId, pageNo, 5)
+      let data
+      if (targetFilter === 'all') {
+        data = await ruleApi.listAll(pageNo, 5)
+      } else if (targetFilter === 'default') {
+        data = await ruleApi.listDefault(pageNo, 5)
+      } else {
+        data = await ruleApi.listByBank(targetBankId, pageNo, 5)
+      }
       setPage(data)
     } catch (err) {
       notify('error', err.message)
@@ -41,8 +49,10 @@ export default function RulesTab({ notify }) {
   }
 
   useEffect(() => {
-    if (scope === 'default') loadRules(0)
-  }, [scope])
+    if (viewFilter === 'all' || viewFilter === 'default') {
+      loadRules(0, viewFilter, filterBankId)
+    }
+  }, [viewFilter])
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -55,9 +65,9 @@ export default function RulesTab({ notify }) {
 
     try {
       const res =
-        scope === 'default'
+        createScope === 'default'
           ? await ruleApi.createDefault(payload)
-          : await ruleApi.createForBank(bankId, payload)
+          : await ruleApi.createForBank(createBankId, payload)
       notify('success', res.message || 'Rule created')
       setForm({ ...form, preferredDispatcherId: '', priority: 1 })
       loadRules(0)
@@ -90,21 +100,21 @@ export default function RulesTab({ notify }) {
           <form onSubmit={handleCreate} className="space-y-4">
             <div>
               <Label>Rule Scope</Label>
-              <Select value={scope} onChange={(e) => setScope(e.target.value)}>
+              <Select value={createScope} onChange={(e) => setCreateScope(e.target.value)}>
                 <option value="default">Default (Base Rule)</option>
                 <option value="bank">Bank-Specific Override</option>
               </Select>
             </div>
 
-            {scope === 'bank' && (
+            {createScope === 'bank' && (
               <div>
                 <Label>Bank ID</Label>
                 <Input
                   type="number"
                   min="1"
                   required
-                  value={bankId}
-                  onChange={(e) => setBankId(e.target.value)}
+                  value={createBankId}
+                  onChange={(e) => setCreateBankId(e.target.value)}
                   placeholder="1"
                 />
               </div>
@@ -148,7 +158,7 @@ export default function RulesTab({ notify }) {
             </div>
 
             <Button type="submit" className="w-full">
-              {scope === 'default' ? 'Create Default Rule' : 'Create Bank Rule'}
+              {createScope === 'default' ? 'Create Default Rule' : 'Create Bank Rule'}
             </Button>
           </form>
         </CardContent>
@@ -157,25 +167,42 @@ export default function RulesTab({ notify }) {
       <Card className="lg:col-span-8">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 space-y-0">
           <div>
-            <CardTitle>{scope === 'default' ? 'Default Rules' : `Bank #${bankId || '?'} Rules`}</CardTitle>
+            <CardTitle>
+              {viewFilter === 'all'
+                ? 'All Dispatch Rules'
+                : viewFilter === 'default'
+                  ? 'Default Rules'
+                  : `Bank #${filterBankId || '?'} Rules`}
+            </CardTitle>
             <CardDescription>Duplicate priorities and duplicate service mappings per customer type are rejected.</CardDescription>
           </div>
-          {scope === 'bank' && (
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                min="1"
-                placeholder="Bank ID"
-                value={bankId}
-                onChange={(e) => setBankId(e.target.value)}
-                className="w-24"
-              />
-              <Button type="button" variant="outline" size="sm" onClick={() => loadRules(0)}>
-                <RefreshCw className="h-3.5 w-3.5" />
-                Load
-              </Button>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            <Select
+              value={viewFilter}
+              onChange={(e) => setViewFilter(e.target.value)}
+              className="w-36"
+            >
+              <option value="all">All Rules</option>
+              <option value="default">Default Only</option>
+              <option value="bank">By Bank ID</option>
+            </Select>
+            {viewFilter === 'bank' && (
+              <>
+                <Input
+                  type="number"
+                  min="1"
+                  placeholder="Bank ID"
+                  value={filterBankId}
+                  onChange={(e) => setFilterBankId(e.target.value)}
+                  className="w-24"
+                />
+                <Button type="button" variant="outline" size="sm" onClick={() => loadRules(0, 'bank', filterBankId)}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Load
+                </Button>
+              </>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
