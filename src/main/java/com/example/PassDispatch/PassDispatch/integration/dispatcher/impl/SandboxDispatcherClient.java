@@ -6,7 +6,6 @@ import com.example.PassDispatch.PassDispatch.entity.OrderStatus;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.DispatcherClient;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.CancelDispatchResponse;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.DispatchResponse;
-import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.TrackingStatusResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -34,15 +33,6 @@ public class SandboxDispatcherClient implements DispatcherClient {
                 .addArgument(trackingId)
                 .log();
         return new DispatchResponse(true, trackingId, OrderStatus.DISPATCHED, "Dispatched via sandbox client");
-    }
-
-    @Override
-    public TrackingStatusResponse track(String trackingId, Dispatcher dispatcher) {
-        log.atInfo().setMessage("[Sandbox] Tracking {} via {}")
-                .addArgument(trackingId)
-                .addArgument(dispatcher.getName())
-                .log();
-        return new TrackingStatusResponse(trackingId, OrderStatus.IN_TRANSIT, "Package in transit (sandbox)");
     }
 
     @Override

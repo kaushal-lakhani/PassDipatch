@@ -2,8 +2,6 @@ package com.example.PassDispatch.PassDispatch.repository;
 
 import com.example.PassDispatch.PassDispatch.entity.DispatchOrder;
 import com.example.PassDispatch.PassDispatch.entity.OrderStatus;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,7 +15,7 @@ import java.util.Optional;
 public interface DispatchOrderRepository extends JpaRepository<DispatchOrder, Long> {
     boolean existsByBankOrderRef(String bankOrderRef);
 
-    List<DispatchOrder> findByStatusInAndTrackingIdIsNotNull(Collection<OrderStatus> statuses);
+    Optional<DispatchOrder> findByTrackingId(String trackingId);
 
     List<DispatchOrder> findByStatusAndDispatcherIsNotNull(OrderStatus status);
 

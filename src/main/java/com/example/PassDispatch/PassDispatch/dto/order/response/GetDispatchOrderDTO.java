@@ -33,7 +33,6 @@ public class GetDispatchOrderDTO {
     private String pincode;
     private OrderStatus status;
     private String trackingId;
-    private String trackingUrl;
     private String failureReason;
     private int retryCount;
     private LocalDateTime createdAt;

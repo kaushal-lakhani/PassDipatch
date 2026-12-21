@@ -15,13 +15,13 @@ import com.example.PassDispatch.PassDispatch.integration.dispatcher.DispatcherCl
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.DispatcherClientFactory;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.CancelDispatchResponse;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.DispatchResponse;
-import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.TrackingStatusResponse;
 import com.example.PassDispatch.PassDispatch.repository.BankRepository;
 import com.example.PassDispatch.PassDispatch.repository.DispatchOrderRepository;
 import com.example.PassDispatch.PassDispatch.repository.ProductRepository;
 import com.example.PassDispatch.PassDispatch.service.DispatchOrderService;
 import com.example.PassDispatch.PassDispatch.service.DispatchRuleService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -39,6 +39,9 @@ public class DispatchOrderServiceImpl implements DispatchOrderService {
     private final ProductRepository productRepository;
     private final DispatchRuleService dispatchRuleService;
     private final DispatcherClientFactory dispatcherClientFactory;
+
+    @Value("${app.dispatch.retry.max-attempts:3}")
+    private int maxRetryAttempts = 3;
 
     public DispatchOrderServiceImpl(
             DispatchOrderRepository dispatchOrderRepository,
@@ -159,33 +162,6 @@ public class DispatchOrderServiceImpl implements DispatchOrderService {
 
     @Override
     @Transactional
-    public TrackingStatusResponse trackOrder(Long id) {
-        DispatchOrder order = findOrderOrThrow(id);
-        if (order.getDispatcher() == null || order.getTrackingId() == null) {
-            throw new BaseException(
-                    HttpStatus.BAD_REQUEST,
-                    "Order has not been dispatched yet",
-                    "Order ID " + id + " has no dispatcher or trackingId");
-        }
-
-        DispatcherClient client = dispatcherClientFactory.getClient(order.getDispatcher());
-        TrackingStatusResponse tracking = client.track(order.getTrackingId(), order.getDispatcher());
-
-        if (tracking != null && tracking.getStatus() != null && tracking.getStatus() != order.getStatus()) {
-            LocalDateTime now = LocalDateTime.now();
-            order.setStatus(tracking.getStatus());
-            order.setUpdatedAt(now);
-            if (tracking.getStatus() == OrderStatus.DELIVERED && order.getDeliveredOn() == null) {
-                order.setDeliveredOn(now);
-            }
-            dispatchOrderRepository.save(order);
-        }
-
-        return tracking;
-    }
-
-    @Override
-    @Transactional
     public GetDispatchOrderDTO retryDispatch(Long id) {
         DispatchOrder order = findOrderOrThrow(id);
         if (order.getStatus() != OrderStatus.RECEIVED || order.getDispatcher() == null) {
@@ -196,8 +172,16 @@ public class DispatchOrderServiceImpl implements DispatchOrderService {
         order.setRetryCount(attempt);
         Dispatcher dispatcher = order.getDispatcher();
 
-        DispatcherClient client = dispatcherClientFactory.getClient(dispatcher);
-        DispatchResponse response = client.dispatch(order, dispatcher);
+        DispatchResponse response = null;
+        String exceptionMessage = null;
+        try {
+            DispatcherClient client = dispatcherClientFactory.getClient(dispatcher);
+            response = client.dispatch(order, dispatcher);
+        } catch (Exception ex) {
+            exceptionMessage = ex.getMessage();
+            log.atWarn().setMessage("Exception during retry #{} for order {}: {}")
+                    .addArgument(attempt).addArgument(id).addArgument(exceptionMessage).log();
+        }
 
         LocalDateTime now = LocalDateTime.now();
         if (response != null && response.isSuccess()) {
@@ -209,10 +193,11 @@ public class DispatchOrderServiceImpl implements DispatchOrderService {
             log.atInfo().setMessage("Retry #{} succeeded for order {} -> trackingId={}")
                     .addArgument(attempt).addArgument(id).addArgument(order.getTrackingId()).log();
         } else {
-            String reason = response != null ? response.getMessage() : "Empty response from dispatcher";
-            if (attempt >= 3) {
+            String reason = response != null ? response.getMessage()
+                    : (exceptionMessage != null ? exceptionMessage : "Empty response from dispatcher");
+            if (attempt >= maxRetryAttempts) {
                 order.setStatus(OrderStatus.FAILED);
-                order.setFailureReason("Failed after 3 retries due to dispatcher issue: " + reason);
+                order.setFailureReason("Failed after " + maxRetryAttempts + " retries due to dispatcher issue: " + reason);
                 order.setUpdatedAt(now);
 
                 Product product = order.getProduct();
@@ -333,7 +318,6 @@ public class DispatchOrderServiceImpl implements DispatchOrderService {
                 order.getPincode(),
                 order.getStatus(),
                 order.getTrackingId(),
-                "/dispatch-order/" + order.getOrderId() + "/track",
                 order.getFailureReason(),
                 order.getRetryCount(),
                 order.getCreatedAt(),

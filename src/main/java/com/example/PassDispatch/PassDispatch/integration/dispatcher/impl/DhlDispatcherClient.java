@@ -6,7 +6,6 @@ import com.example.PassDispatch.PassDispatch.entity.OrderStatus;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.DispatcherClient;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.CancelDispatchResponse;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.DispatchResponse;
-import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.TrackingStatusResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -72,21 +71,6 @@ public class DhlDispatcherClient implements DispatcherClient {
                     .addArgument(baseUrl).addArgument(ex.getMessage()).log();
             return new DispatchResponse(false, null, OrderStatus.FAILED, ex.getMessage());
         }
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public TrackingStatusResponse track(String trackingId, Dispatcher dispatcher) {
-        String baseUrl = normalizeBaseUrl(dispatcher.getApiBaseURL());
-        Map<String, Object> res = restClient.get()
-                .uri(baseUrl + "/shipments/{trackingId}/tracking", trackingId)
-                .header("Authorization", "Bearer " + (dispatcher.getApiKey() != null ? dispatcher.getApiKey() : ""))
-                .retrieve()
-                .body(Map.class);
-
-        String statusCode = res != null ? (String) res.get("statusCode") : null;
-        String detail = res != null ? (String) res.get("detail") : "Tracked via DHL";
-        return new TrackingStatusResponse(trackingId, mapStatus(statusCode), detail);
     }
 
     @Override

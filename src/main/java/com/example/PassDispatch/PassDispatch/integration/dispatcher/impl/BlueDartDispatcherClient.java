@@ -6,7 +6,6 @@ import com.example.PassDispatch.PassDispatch.entity.OrderStatus;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.DispatcherClient;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.CancelDispatchResponse;
 import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.DispatchResponse;
-import com.example.PassDispatch.PassDispatch.integration.dispatcher.dto.TrackingStatusResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -72,21 +71,6 @@ public class BlueDartDispatcherClient implements DispatcherClient {
                     .addArgument(baseUrl).addArgument(ex.getMessage()).log();
             return new DispatchResponse(false, null, OrderStatus.FAILED, ex.getMessage());
         }
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public TrackingStatusResponse track(String trackingId, Dispatcher dispatcher) {
-        String baseUrl = normalizeBaseUrl(dispatcher.getApiBaseURL());
-        Map<String, Object> res = restClient.get()
-                .uri(baseUrl + "/api/v1/waybills/{awb}", trackingId)
-                .header("X-BlueDart-Key", dispatcher.getApiKey() != null ? dispatcher.getApiKey() : "")
-                .retrieve()
-                .body(Map.class);
-
-        String state = res != null ? (String) res.get("shipmentState") : null;
-        String remarks = res != null ? (String) res.get("remarks") : "Tracked via BlueDart";
-        return new TrackingStatusResponse(trackingId, mapStatus(state), remarks);
     }
 
     @Override
