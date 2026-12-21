@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-add-customer-type-to-dispatch-orders
+      author: passdispatch
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: dispatch_orders
+                columnName: customer_type
+      changes:
+        - addColumn:
+            tableName: dispatch_orders
+            columns:
+              - column:
+                  name: customer_type
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false

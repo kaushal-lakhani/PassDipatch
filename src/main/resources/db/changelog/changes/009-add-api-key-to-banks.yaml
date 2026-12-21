@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-add-api-key-to-banks
+      author: passdispatch
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: banks
+                columnName: api_key_hash
+      changes:
+        - addColumn:
+            tableName: banks
+            columns:
+              - column:
+                  name: api_key_hash
+                  type: VARCHAR(64)
+                  constraints:
+                    unique: true
+                    uniqueConstraintName: uk_banks_api_key_hash
+
+              - column:
+                  name: api_key_prefix
+                  type: VARCHAR(50)
+
+              - column:
+                  name: api_key_created_at
+                  type: TIMESTAMP

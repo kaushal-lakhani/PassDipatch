@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-add-avg-order-cost-to-dispatchers
+      author: passdispatch
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: dispatchers
+                columnName: avg_order_cost
+      changes:
+        - addColumn:
+            tableName: dispatchers
+            columns:
+              - column:
+                  name: avg_order_cost
+                  type: NUMERIC(10, 2)
+                  defaultValueNumeric: 0.00
+                  constraints:
+                    nullable: false

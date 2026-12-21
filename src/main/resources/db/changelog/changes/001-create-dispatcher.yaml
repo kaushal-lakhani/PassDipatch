@@ -1,0 +1,110 @@
+databaseChangeLog:
+  # Dispatcher Master Table
+  - changeSet:
+      id: 001-create-dispatchers
+      author: developer
+      changes:
+        - createTable:
+            tableName: dispatchers
+            columns:
+              - column:
+                  name: dispatcher_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: email
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+
+              - column:
+                  name: api_baseurl
+                  type: VARCHAR(500)
+
+              - column:
+                  name: api_key
+                  type: TEXT
+
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+
+  # Dispatcher Services
+  - changeSet:
+      id: 002-create-dispatcher-services
+      author: developer
+      changes:
+        - createTable:
+            tableName: dispatcher_services
+            columns:
+              - column:
+                  name: dispatcher_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: service
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+
+        - addPrimaryKey:
+            tableName: dispatcher_services
+            columnNames: dispatcher_id, service
+            constraintName: pk_dispatcher_services
+
+        - addForeignKeyConstraint:
+            baseTableName: dispatcher_services
+            baseColumnNames: dispatcher_id
+            referencedTableName: dispatchers
+            referencedColumnNames: dispatcher_id
+            constraintName: fk_dispatcher_services
+            onDelete: CASCADE
+
+  # Dispatcher Serviceable States
+  - changeSet:
+      id: 003-create-dispatcher-states
+      author: developer
+      changes:
+        - createTable:
+            tableName: dispatcher_serviceable_states
+            columns:
+              - column:
+                  name: dispatcher_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: state
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+
+        - addPrimaryKey:
+            tableName: dispatcher_serviceable_states
+            columnNames: dispatcher_id, state
+            constraintName: pk_dispatcher_states
+
+        - addForeignKeyConstraint:
+            baseTableName: dispatcher_serviceable_states
+            baseColumnNames: dispatcher_id
+            referencedTableName: dispatchers
+            referencedColumnNames: dispatcher_id
+            constraintName: fk_dispatcher_states
+            onDelete: CASCADE

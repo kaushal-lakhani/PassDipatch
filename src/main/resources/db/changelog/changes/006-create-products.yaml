@@ -1,0 +1,101 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-products
+      author: passdispatch
+      changes:
+        - createTable:
+            tableName: products
+            columns:
+              - column:
+                  name: product_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_products
+                    nullable: false
+
+              - column:
+                  name: product_code
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_products_product_code
+
+              - column:
+                  name: name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: product_type
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: stock_quantity
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP
+
+  - changeSet:
+      id: 002-add-product-to-dispatch-orders
+      author: passdispatch
+      changes:
+        - addColumn:
+            tableName: dispatch_orders
+            columns:
+              - column:
+                  name: product_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+
+        - addForeignKeyConstraint:
+            baseTableName: dispatch_orders
+            baseColumnNames: product_id
+            referencedTableName: products
+            referencedColumnNames: product_id
+            constraintName: fk_dispatch_orders_product
+
+        - createIndex:
+            tableName: dispatch_orders
+            indexName: idx_dispatch_orders_product_id
+            columns:
+              - column:
+                  name: product_id
+
+  - changeSet:
+      id: 003-drop-item-type-from-dispatch-orders
+      author: passdispatch
+      preConditions:
+        - onFail: MARK_RAN
+        - columnExists:
+            tableName: dispatch_orders
+            columnName: item_type
+      changes:
+        - dropColumn:
+            tableName: dispatch_orders
+            columnName: item_type

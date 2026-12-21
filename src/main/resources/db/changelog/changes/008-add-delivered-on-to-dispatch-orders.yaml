@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-add-delivered-on-to-dispatch-orders
+      author: passdispatch
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: dispatch_orders
+                columnName: delivered_on
+      changes:
+        - addColumn:
+            tableName: dispatch_orders
+            columns:
+              - column:
+                  name: delivered_on
+                  type: TIMESTAMP

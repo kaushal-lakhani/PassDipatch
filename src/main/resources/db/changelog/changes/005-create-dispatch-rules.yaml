@@ -1,0 +1,83 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-dispatch-rules
+      author: passdispatch
+      changes:
+        - createTable:
+            tableName: dispatch_rules
+            columns:
+              - column:
+                  name: rule_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_dispatch_rules
+                    nullable: false
+
+              - column:
+                  name: bank_id
+                  type: BIGINT
+
+              - column:
+                  name: customer_type
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: service_type
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: preferred_dispatcher_id
+                  type: BIGINT
+
+              - column:
+                  name: priority
+                  type: INT
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+        - addForeignKeyConstraint:
+            baseTableName: dispatch_rules
+            baseColumnNames: bank_id
+            referencedTableName: banks
+            referencedColumnNames: bank_id
+            constraintName: fk_dispatch_rules_bank
+            onDelete: CASCADE
+
+        - addForeignKeyConstraint:
+            baseTableName: dispatch_rules
+            baseColumnNames: preferred_dispatcher_id
+            referencedTableName: dispatchers
+            referencedColumnNames: dispatcher_id
+            constraintName: fk_dispatch_rules_preferred_dispatcher
+
+        - createIndex:
+            tableName: dispatch_rules
+            indexName: idx_dispatch_rules_lookup
+            columns:
+              - column:
+                  name: bank_id
+              - column:
+                  name: customer_type
+              - column:
+                  name: active

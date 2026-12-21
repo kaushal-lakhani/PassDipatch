@@ -1,0 +1,139 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-dispatch-orders
+      author: passdispatch
+      changes:
+        - createTable:
+            tableName: dispatch_orders
+            columns:
+              - column:
+                  name: order_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_dispatch_orders
+                    nullable: false
+
+              - column:
+                  name: bank_order_ref
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_dispatch_orders_bank_order_ref
+
+              - column:
+                  name: bank_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: dispatcher_id
+                  type: BIGINT
+
+              - column:
+                  name: service_type
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: destination_state
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: recipient_name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: recipient_phone
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: delivery_address
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: pincode
+                  type: VARCHAR(10)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: item_type
+                  type: VARCHAR(255)
+
+              - column:
+                  name: status
+                  type: VARCHAR(50)
+                  defaultValue: RECEIVED
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: tracking_id
+                  type: VARCHAR(255)
+
+              - column:
+                  name: failure_reason
+                  type: VARCHAR(255)
+
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP
+
+              - column:
+                  name: dispatched_at
+                  type: TIMESTAMP
+
+        - addForeignKeyConstraint:
+            baseTableName: dispatch_orders
+            baseColumnNames: bank_id
+            referencedTableName: banks
+            referencedColumnNames: bank_id
+            constraintName: fk_dispatch_orders_bank
+
+        - addForeignKeyConstraint:
+            baseTableName: dispatch_orders
+            baseColumnNames: dispatcher_id
+            referencedTableName: dispatchers
+            referencedColumnNames: dispatcher_id
+            constraintName: fk_dispatch_orders_dispatcher
+
+        - createIndex:
+            tableName: dispatch_orders
+            indexName: idx_dispatch_orders_bank_id
+            columns:
+              - column:
+                  name: bank_id
+
+        - createIndex:
+            tableName: dispatch_orders
+            indexName: idx_dispatch_orders_dispatcher_id
+            columns:
+              - column:
+                  name: dispatcher_id
+
+        - createIndex:
+            tableName: dispatch_orders
+            indexName: idx_dispatch_orders_status
+            columns:
+              - column:
+                  name: status
