@@ -22,16 +22,24 @@ apiClient.interceptors.response.use(
   (error) => {
     const data = error.response?.data
     const status = error.response?.status
-    const msg = data?.message || error.message || `Request failed with status ${status}`
+    const fieldErrors = data?.errors
+    const firstFieldError =
+      fieldErrors && typeof fieldErrors === 'object'
+        ? Object.entries(fieldErrors)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(' · ')
+        : null
+    const msg = firstFieldError || data?.message || error.message || `Request failed with status ${status}`
     const err = new Error(msg)
     err.status = status
     err.payload = data
+    err.fieldErrors = fieldErrors || null
     return Promise.reject(err)
   }
 )
 
 export const dispatcherApi = {
-  list: (pageNo = 0, pageSize = 5) =>
+  list: (pageNo = 0, pageSize = 10) =>
     apiClient.get('/dispatcher', { params: { pageNo, pageSize } }),
   getById: (id) => apiClient.get(`/dispatcher/${id}`),
   create: (payload) => apiClient.post('/dispatcher', payload),
@@ -39,7 +47,7 @@ export const dispatcherApi = {
 }
 
 export const bankApi = {
-  list: (pageNo = 0, pageSize = 5) =>
+  list: (pageNo = 0, pageSize = 10) =>
     apiClient.get('/bank', { params: { pageNo, pageSize } }),
   getById: (id) => apiClient.get(`/bank/${id}`),
   create: (payload) => apiClient.post('/bank', payload),
@@ -48,11 +56,11 @@ export const bankApi = {
 }
 
 export const ruleApi = {
-  listAll: (pageNo = 0, pageSize = 5) =>
+  listAll: (pageNo = 0, pageSize = 10) =>
     apiClient.get('/dispatch-rule', { params: { pageNo, pageSize } }),
-  listDefault: (pageNo = 0, pageSize = 5) =>
+  listDefault: (pageNo = 0, pageSize = 10) =>
     apiClient.get('/dispatch-rule/default', { params: { pageNo, pageSize } }),
-  listByBank: (bankId, pageNo = 0, pageSize = 5) =>
+  listByBank: (bankId, pageNo = 0, pageSize = 10) =>
     apiClient.get(`/dispatch-rule/bank/${bankId}`, { params: { pageNo, pageSize } }),
   createDefault: (payload) => apiClient.post('/dispatch-rule/default', payload),
   createForBank: (bankId, payload) =>
@@ -61,7 +69,7 @@ export const ruleApi = {
 }
 
 export const productApi = {
-  list: (pageNo = 0, pageSize = 5) =>
+  list: (pageNo = 0, pageSize = 10) =>
     apiClient.get('/product', { params: { pageNo, pageSize } }),
   getById: (id) => apiClient.get(`/product/${id}`),
   create: (payload) => apiClient.post('/product', payload),
@@ -71,13 +79,15 @@ export const productApi = {
 }
 
 export const orderApi = {
-  list: (pageNo = 0, pageSize = 5) =>
+  list: (pageNo = 0, pageSize = 10) =>
     apiClient.get('/dispatch-order', { params: { pageNo, pageSize } }),
-  getById: (id) => apiClient.get(`/dispatch-order/${id}`),
+  getById: (id, apiKey) =>
+    apiClient.get(`/dispatch-order/${id}`, {
+      headers: apiKey ? { 'X-API-Key': apiKey } : {}
+    }),
   create: (payload, apiKey) =>
     apiClient.post('/dispatch-order', payload, {
       headers: apiKey ? { 'X-API-Key': apiKey } : {}
     }),
-  track: (id) => apiClient.get(`/dispatch-order/${id}/track`),
   cancel: (id) => apiClient.post(`/dispatch-order/${id}/cancel`)
 }

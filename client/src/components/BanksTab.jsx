@@ -1,26 +1,39 @@
-import { useEffect, useState } from 'react'
-import { KeyRound, Copy, Check, Search, Trash2, Building2, ShieldAlert } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { KeyRound, Copy, Check, Search, Trash2, Building2, ShieldAlert, RefreshCw, Eye, Plus } from 'lucide-react'
 import { bankApi } from '../api'
+import { formatDateTime } from '../utils/format'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/Card'
 import { Input, Label } from './ui/Input'
 import { Button } from './ui/Button'
 import { Badge } from './ui/Badge'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/Table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton } from './ui/Table'
 import { Dialog } from './ui/Dialog'
+import { Drawer } from './ui/Drawer'
+import { ConfirmDialog } from './ui/ConfirmDialog'
+import { Pagination } from './ui/Pagination'
+import { EmptyState } from './ui/EmptyState'
+import { JsonInspector } from './ui/JsonInspector'
 
 export default function BanksTab({ notify }) {
-  const [page, setPage] = useState({ items: [], totalItems: 0, totalPages: 0, currentPage: 0, pageSize: 5 })
+  const [page, setPage] = useState({ items: [], totalItems: 0, totalPages: 0, currentPage: 0, pageSize: 10 })
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
   const [lookupId, setLookupId] = useState('')
-  const [lookupResult, setLookupResult] = useState(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [detailBank, setDetailBank] = useState(null)
   const [generatedKeyModal, setGeneratedKeyModal] = useState(null)
+  const [rotateTarget, setRotateTarget] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [actionBusy, setActionBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [form, setForm] = useState({ bankCode: '', bankName: '' })
 
-  const loadBanks = async (pageNo = 0) => {
+  const loadBanks = async (pageNo = 0, size = pageSize) => {
     setLoading(true)
     try {
-      const data = await bankApi.list(pageNo, 5)
+      const data = await bankApi.list(pageNo, size)
       setPage(data)
     } catch (err) {
       notify('error', err.message)
@@ -30,18 +43,22 @@ export default function BanksTab({ notify }) {
   }
 
   useEffect(() => {
-    loadBanks(0)
+    loadBanks(0, pageSize)
   }, [])
 
   const handleCreate = async (e) => {
     e.preventDefault()
+    setSubmitting(true)
     try {
       const res = await bankApi.create(form)
       notify('success', res.message || 'Bank registered')
       setForm({ bankCode: '', bankName: '' })
-      loadBanks(0)
+      setCreateOpen(false)
+      loadBanks(0, pageSize)
     } catch (err) {
       notify('error', err.message)
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -50,21 +67,25 @@ export default function BanksTab({ notify }) {
     if (!lookupId) return
     try {
       const res = await bankApi.getById(lookupId)
-      setLookupResult(res.resource)
+      setDetailBank(res.resource)
     } catch (err) {
       notify('error', err.message)
     }
   }
 
-  const handleGenerateKey = async (bankId) => {
+  const executeGenerateKey = async (bankId) => {
+    setActionBusy(true)
     try {
       const res = await bankApi.generateApiKey(bankId)
       setGeneratedKeyModal(res.resource)
       setCopied(false)
+      setRotateTarget(null)
       notify('success', res.message || 'API Key generated')
-      loadBanks(page.currentPage)
+      loadBanks(page.currentPage, pageSize)
     } catch (err) {
       notify('error', err.message)
+    } finally {
+      setActionBusy(false)
     }
   }
 
@@ -74,129 +95,152 @@ export default function BanksTab({ notify }) {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const handleDelete = async (id) => {
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+    setActionBusy(true)
     try {
-      const res = await bankApi.remove(id)
-      notify('success', res?.message || `Deleted bank ${id}`)
-      loadBanks(page.currentPage)
+      const res = await bankApi.remove(deleteTarget.bankId)
+      notify('success', res?.message || `Deleted bank ${deleteTarget.bankCode}`)
+      setDeleteTarget(null)
+      if (detailBank?.bankId === deleteTarget.bankId) setDetailBank(null)
+      loadBanks(page.currentPage, pageSize)
     } catch (err) {
       notify('error', err.message)
+    } finally {
+      setActionBusy(false)
     }
   }
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <Card className="lg:col-span-4">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-zinc-500" />
-            Register Bank
-          </CardTitle>
-          <CardDescription>Onboard a partner bank. Generate an API key after creation.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div>
-              <Label>Bank Code</Label>
-              <Input
-                required
-                maxLength={30}
-                value={form.bankCode}
-                onChange={(e) => setForm({ ...form, bankCode: e.target.value.toUpperCase() })}
-                placeholder="HDFC"
-                className="font-mono uppercase"
-              />
-            </div>
-            <div>
-              <Label>Bank Name</Label>
-              <Input
-                required
-                value={form.bankName}
-                onChange={(e) => setForm({ ...form, bankName: e.target.value })}
-                placeholder="HDFC Bank Ltd"
-              />
-            </div>
-            <Button type="submit" className="w-full">
-              Register Bank
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+  const items = page.items || []
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return items
+    return items.filter(
+      (b) =>
+        String(b.bankId).includes(q) ||
+        (b.bankCode || '').toLowerCase().includes(q) ||
+        (b.bankName || '').toLowerCase().includes(q) ||
+        (b.apiKeyPrefix || '').toLowerCase().includes(q)
+    )
+  }, [items, searchQuery])
 
-      <Card className="lg:col-span-8">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 space-y-0">
-          <div>
-            <CardTitle>Partner Banks & API Keys</CardTitle>
-            <CardDescription>Only one API key is valid per bank at any time. Rotating immediately revokes the previous key.</CardDescription>
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <CardTitle>Partner Banks &amp; API Keys</CardTitle>
+              <CardDescription>
+                Only one API key is valid per bank at any time. Rotating immediately revokes the previous key.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <form onSubmit={handleLookup} className="flex items-center gap-1.5">
+                <Input
+                  type="number"
+                  min="1"
+                  placeholder="Lookup ID"
+                  value={lookupId}
+                  onChange={(e) => setLookupId(e.target.value)}
+                  className="w-28 h-8 text-xs"
+                />
+                <Button type="submit" variant="outline" size="sm">
+                  <Search className="h-3.5 w-3.5" />
+                  Lookup
+                </Button>
+              </form>
+              <Button type="button" variant="outline" size="sm" onClick={() => loadBanks(page.currentPage, pageSize)}>
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+              <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                Register Bank
+              </Button>
+            </div>
           </div>
-          <form onSubmit={handleLookup} className="flex items-center gap-2">
-            <Input
-              type="number"
-              min="1"
-              placeholder="Bank ID"
-              value={lookupId}
-              onChange={(e) => setLookupId(e.target.value)}
-              className="w-24"
-            />
-            <Button type="submit" variant="outline" size="sm">
-              <Search className="h-3.5 w-3.5" />
-              Lookup
-            </Button>
-          </form>
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="relative w-full sm:w-72">
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter by code, name, or key prefix..."
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+          </div>
         </CardHeader>
+
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>ID</TableHead>
                 <TableHead>Bank</TableHead>
-                <TableHead>API Key</TableHead>
+                <TableHead>API Key Prefix</TableHead>
+                <TableHead>Key Issued</TableHead>
+                <TableHead>Created</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-zinc-400">Loading banks...</TableCell>
-                </TableRow>
-              ) : page.items?.length ? (
-                page.items.map((b) => (
+                <TableSkeleton rows={5} cols={7} />
+              ) : filteredItems.length ? (
+                filteredItems.map((b) => (
                   <TableRow key={b.bankId}>
-                    <TableCell className="font-mono text-xs text-zinc-500">#{b.bankId}</TableCell>
+                    <TableCell className="font-mono text-xs text-slate-500">#{b.bankId}</TableCell>
                     <TableCell>
-                      <div className="font-medium text-zinc-900">{b.bankName}</div>
-                      <div className="text-xs font-mono text-zinc-500">{b.bankCode}</div>
+                      <div className="font-medium text-slate-900">{b.bankName}</div>
+                      <div className="text-xs font-mono text-slate-500">{b.bankCode}</div>
                     </TableCell>
                     <TableCell>
                       {b.apiKeyPrefix ? (
-                        <div>
-                          <Badge variant="outline" className="font-mono">{b.apiKeyPrefix}</Badge>
-                        </div>
+                        <Badge variant="outline" className="font-mono">{b.apiKeyPrefix}</Badge>
                       ) : (
-                        <span className="text-xs text-zinc-400">Not generated</span>
+                        <span className="text-xs text-slate-400">Not generated</span>
                       )}
                     </TableCell>
+                    <TableCell className="text-xs text-slate-500 whitespace-nowrap">
+                      {formatDateTime(b.apiKeyCreatedAt)}
+                    </TableCell>
+                    <TableCell className="text-xs text-slate-500 whitespace-nowrap">
+                      {formatDateTime(b.createdAt)}
+                    </TableCell>
                     <TableCell>
-                      <Badge variant={b.active ? 'success' : 'destructive'}>
+                      <Badge variant={b.active ? 'success' : 'destructive'} dot>
                         {b.active ? 'Active' : 'Inactive'}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDetailBank(b)}
+                          title="Inspect bank"
+                          aria-label={`Inspect bank ${b.bankCode}`}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
                         <Button
                           variant="outline"
-                          size="sm"
-                          onClick={() => handleGenerateKey(b.bankId)}
+                          size="xs"
+                          onClick={() => (b.apiKeyPrefix ? setRotateTarget(b) : executeGenerateKey(b.bankId))}
                         >
-                          <KeyRound className="h-3.5 w-3.5" />
+                          <KeyRound className="h-3 w-3" />
                           {b.apiKeyPrefix ? 'Rotate Key' : 'Generate Key'}
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                          onClick={() => handleDelete(b.bankId)}
+                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                          onClick={() => setDeleteTarget(b)}
+                          aria-label={`Delete bank ${b.bankCode}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -205,33 +249,118 @@ export default function BanksTab({ notify }) {
                   </TableRow>
                 ))
               ) : (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-zinc-400">No banks registered yet.</TableCell>
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={7} className="p-0">
+                    <EmptyState
+                      icon={Building2}
+                      title={items.length ? 'No matching banks' : 'No partner banks registered'}
+                      description={
+                        items.length
+                          ? 'Try clearing your search filter.'
+                          : 'Click "Register Bank" to onboard your first partner bank.'
+                      }
+                    />
+                  </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
 
-          <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-3 text-xs text-zinc-500">
-            <span>
-              Total <strong className="text-zinc-900">{page.totalItems}</strong> banks · Page {page.currentPage + 1} of {Math.max(page.totalPages, 1)}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" disabled={page.currentPage <= 0} onClick={() => loadBanks(page.currentPage - 1)}>
-                Previous
-              </Button>
-              <Button variant="outline" size="sm" disabled={page.currentPage + 1 >= page.totalPages} onClick={() => loadBanks(page.currentPage + 1)}>
-                Next
-              </Button>
-            </div>
-          </div>
+          <Pagination
+            currentPage={page.currentPage}
+            totalPages={page.totalPages}
+            totalItems={page.totalItems}
+            pageSize={pageSize}
+            itemLabel="banks"
+            onPageChange={(p) => loadBanks(p, pageSize)}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              loadBanks(0, size)
+            }}
+          />
         </CardContent>
       </Card>
+
+      <Drawer
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Register Partner Bank"
+        description="Onboard a partner bank. Generate an X-API-Key immediately after creation."
+        width="max-w-md"
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div>
+            <Label>Bank Code</Label>
+            <Input
+              required
+              maxLength={30}
+              value={form.bankCode}
+              onChange={(e) => setForm({ ...form, bankCode: e.target.value.toUpperCase() })}
+              placeholder="HDFC"
+              className="font-mono uppercase"
+            />
+          </div>
+          <div>
+            <Label>Bank Name</Label>
+            <Input
+              required
+              value={form.bankName}
+              onChange={(e) => setForm({ ...form, bankName: e.target.value })}
+              placeholder="HDFC Bank Ltd"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              <Building2 className="h-3.5 w-3.5" />
+              {submitting ? 'Registering...' : 'Register Bank'}
+            </Button>
+          </div>
+        </form>
+      </Drawer>
+
+      <Drawer
+        open={Boolean(detailBank)}
+        onClose={() => setDetailBank(null)}
+        title={`${detailBank?.bankName || 'Bank'} (#${detailBank?.bankId})`}
+        description={detailBank?.bankCode ? `Code: ${detailBank.bankCode}` : undefined}
+        width="max-w-md"
+      >
+        {detailBank && (
+          <div className="space-y-4">
+            <dl className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs">
+              <div>
+                <dt className="text-slate-400">Status</dt>
+                <dd className="mt-1">
+                  <Badge variant={detailBank.active ? 'success' : 'destructive'} dot>
+                    {detailBank.active ? 'Active' : 'Inactive'}
+                  </Badge>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-400">API Key Prefix</dt>
+                <dd className="mt-1 font-mono text-slate-900">{detailBank.apiKeyPrefix || 'Not generated'}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-400">Key Issued At</dt>
+                <dd className="mt-1 text-slate-700">{formatDateTime(detailBank.apiKeyCreatedAt)}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-400">Bank Created</dt>
+                <dd className="mt-1 text-slate-700">{formatDateTime(detailBank.createdAt)}</dd>
+              </div>
+            </dl>
+            <JsonInspector data={detailBank} />
+          </div>
+        )}
+      </Drawer>
 
       <Dialog
         open={Boolean(generatedKeyModal)}
         onClose={() => setGeneratedKeyModal(null)}
-        title={`API Key Generated for ${generatedKeyModal?.bankCode}`}
+        title={`API Key Generated · ${generatedKeyModal?.bankCode}`}
         description="Copy this key now. For security, the full key is only shown once and cannot be retrieved later."
       >
         {generatedKeyModal && (
@@ -244,7 +373,7 @@ export default function BanksTab({ notify }) {
             <div>
               <Label>X-API-Key Secret</Label>
               <div className="flex items-center gap-2">
-                <Input readOnly value={generatedKeyModal.apiKey} className="font-mono text-xs bg-zinc-50" />
+                <Input readOnly value={generatedKeyModal.apiKey} className="font-mono text-xs bg-slate-50" />
                 <Button variant="outline" onClick={() => handleCopy(generatedKeyModal.apiKey)}>
                   {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
                   {copied ? 'Copied' : 'Copy'}
@@ -259,15 +388,27 @@ export default function BanksTab({ notify }) {
         )}
       </Dialog>
 
-      <Dialog
-        open={Boolean(lookupResult)}
-        onClose={() => setLookupResult(null)}
-        title={`Bank #${lookupResult?.bankId}`}
-      >
-        <pre className="rounded-lg bg-zinc-950 p-4 text-xs text-zinc-100 overflow-x-auto">
-          {JSON.stringify(lookupResult, null, 2)}
-        </pre>
-      </Dialog>
+      <ConfirmDialog
+        open={Boolean(rotateTarget)}
+        onClose={() => setRotateTarget(null)}
+        onConfirm={() => executeGenerateKey(rotateTarget.bankId)}
+        loading={actionBusy}
+        title={`Rotate API Key for ${rotateTarget?.bankCode}?`}
+        description="Rotating this key will immediately revoke the existing API key. Any integration using the old key will fail until updated."
+        confirmLabel="Rotate Key"
+        variant="warning"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        loading={actionBusy}
+        title={`Delete Bank ${deleteTarget?.bankCode}?`}
+        description={`Are you sure you want to delete ${deleteTarget?.bankName} (#${deleteTarget?.bankId})? This action cannot be undone.`}
+        confirmLabel="Delete Bank"
+        variant="destructive"
+      />
     </div>
   )
 }
