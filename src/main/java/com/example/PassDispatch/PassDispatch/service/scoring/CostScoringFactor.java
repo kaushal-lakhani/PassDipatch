@@ -21,14 +21,17 @@ public class CostScoringFactor implements DispatcherScoringFactor {
     }
 
     @Override
-    public double score(Dispatcher candidate, List<Dispatcher> allCandidates, Map<Long, Double> avgDeliveryDaysByDispatcher) {
+    public double score(Dispatcher candidate, List<Dispatcher> allCandidates,
+            Map<Long, Double> avgDeliveryDaysByDispatcher) {
         double minCost = Double.MAX_VALUE;
         double maxCost = Double.MIN_VALUE;
 
         for (Dispatcher d : allCandidates) {
             double c = toCost(d.getAvgOrderCost());
-            if (c < minCost) minCost = c;
-            if (c > maxCost) maxCost = c;
+            if (c < minCost)
+                minCost = c;
+            if (c > maxCost)
+                maxCost = c;
         }
 
         if (Double.compare(maxCost, minCost) == 0) {

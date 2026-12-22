@@ -62,3 +62,6 @@ desktop.ini
 *.swp
 *.swo
 *.tmp
+
+### AWS / Infra ###
+aws/

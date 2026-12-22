@@ -23,8 +23,7 @@ public class DhlDispatcherClient implements DispatcherClient {
 
     private final RestClient restClient = RestClient.builder()
             .requestFactory(new JdkClientHttpRequestFactory(
-                    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
-            ))
+                    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()))
             .build();
 
     @Override
@@ -46,10 +45,8 @@ public class DhlDispatcherClient implements DispatcherClient {
                 "destination", Map.of(
                         "street", order.getDeliveryAddress(),
                         "postalCode", order.getPincode(),
-                        "region", order.getDestinationState().name()
-                ),
-                "contents", order.getProduct().getProductType().name()
-        );
+                        "region", order.getDestinationState().name()),
+                "contents", order.getProduct().getProductType().name());
 
         try {
             Map<String, Object> res = restClient.post()
@@ -89,7 +86,8 @@ public class DhlDispatcherClient implements DispatcherClient {
     }
 
     private OrderStatus mapStatus(String statusCode) {
-        if (statusCode == null) return OrderStatus.DISPATCHED;
+        if (statusCode == null)
+            return OrderStatus.DISPATCHED;
         return switch (statusCode.toUpperCase()) {
             case "TRANSIT" -> OrderStatus.IN_TRANSIT;
             case "DELIVERED" -> OrderStatus.DELIVERED;

@@ -23,8 +23,7 @@ public class BlueDartDispatcherClient implements DispatcherClient {
 
     private final RestClient restClient = RestClient.builder()
             .requestFactory(new JdkClientHttpRequestFactory(
-                    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
-            ))
+                    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()))
             .build();
 
     @Override
@@ -46,10 +45,8 @@ public class BlueDartDispatcherClient implements DispatcherClient {
                         "mobile", order.getRecipientPhone(),
                         "addressLine", order.getDeliveryAddress(),
                         "pinCode", order.getPincode(),
-                        "state", order.getDestinationState().name()
-                ),
-                "parcelType", order.getProduct().getProductType().name()
-        );
+                        "state", order.getDestinationState().name()),
+                "parcelType", order.getProduct().getProductType().name());
 
         try {
             Map<String, Object> res = restClient.post()
@@ -89,7 +86,8 @@ public class BlueDartDispatcherClient implements DispatcherClient {
     }
 
     private OrderStatus mapStatus(String state) {
-        if (state == null) return OrderStatus.DISPATCHED;
+        if (state == null)
+            return OrderStatus.DISPATCHED;
         return switch (state.toUpperCase()) {
             case "IN_TRANSIT" -> OrderStatus.IN_TRANSIT;
             case "DELIVERED" -> OrderStatus.DELIVERED;

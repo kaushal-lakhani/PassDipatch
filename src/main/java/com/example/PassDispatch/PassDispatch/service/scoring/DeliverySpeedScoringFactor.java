@@ -22,7 +22,8 @@ public class DeliverySpeedScoringFactor implements DispatcherScoringFactor {
     }
 
     @Override
-    public double score(Dispatcher candidate, List<Dispatcher> allCandidates, Map<Long, Double> avgDeliveryDaysByDispatcher) {
+    public double score(Dispatcher candidate, List<Dispatcher> allCandidates,
+            Map<Long, Double> avgDeliveryDaysByDispatcher) {
         double minDays = Double.MAX_VALUE;
         double maxDays = Double.MIN_VALUE;
         boolean anyHistory = false;
@@ -31,8 +32,10 @@ public class DeliverySpeedScoringFactor implements DispatcherScoringFactor {
             Double days = avgDeliveryDaysByDispatcher.get(d.getDispatcherId());
             if (days != null) {
                 anyHistory = true;
-                if (days < minDays) minDays = days;
-                if (days > maxDays) maxDays = days;
+                if (days < minDays)
+                    minDays = days;
+                if (days > maxDays)
+                    maxDays = days;
             }
         }
 

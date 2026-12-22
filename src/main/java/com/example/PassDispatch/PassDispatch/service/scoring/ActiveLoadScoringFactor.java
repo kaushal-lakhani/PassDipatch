@@ -15,8 +15,7 @@ public class ActiveLoadScoringFactor implements DispatcherScoringFactor {
     private static final List<OrderStatus> ACTIVE_STATUSES = List.of(
             OrderStatus.ASSIGNED,
             OrderStatus.DISPATCHED,
-            OrderStatus.IN_TRANSIT
-    );
+            OrderStatus.IN_TRANSIT);
 
     private final DispatchOrderRepository dispatchOrderRepository;
 
@@ -35,16 +34,20 @@ public class ActiveLoadScoringFactor implements DispatcherScoringFactor {
     }
 
     @Override
-    public double score(Dispatcher candidate, List<Dispatcher> allCandidates, Map<Long, Double> avgDeliveryDaysByDispatcher) {
+    public double score(Dispatcher candidate, List<Dispatcher> allCandidates,
+            Map<Long, Double> avgDeliveryDaysByDispatcher) {
         long minLoad = Long.MAX_VALUE;
         long maxLoad = Long.MIN_VALUE;
         Map<Long, Long> loads = new HashMap<>();
 
         for (Dispatcher d : allCandidates) {
-            long load = dispatchOrderRepository.countByDispatcherDispatcherIdAndStatusIn(d.getDispatcherId(), ACTIVE_STATUSES);
+            long load = dispatchOrderRepository.countByDispatcherDispatcherIdAndStatusIn(d.getDispatcherId(),
+                    ACTIVE_STATUSES);
             loads.put(d.getDispatcherId(), load);
-            if (load < minLoad) minLoad = load;
-            if (load > maxLoad) maxLoad = load;
+            if (load < minLoad)
+                minLoad = load;
+            if (load > maxLoad)
+                maxLoad = load;
         }
 
         if (maxLoad == minLoad) {

@@ -15,8 +15,7 @@ public class SuccessRateScoringFactor implements DispatcherScoringFactor {
     private static final List<OrderStatus> SUCCESS_STATUSES = List.of(
             OrderStatus.DISPATCHED,
             OrderStatus.IN_TRANSIT,
-            OrderStatus.DELIVERED
-    );
+            OrderStatus.DELIVERED);
     private static final List<OrderStatus> FAILURE_STATUSES = List.of(OrderStatus.FAILED);
 
     private final DispatchOrderRepository dispatchOrderRepository;
@@ -36,7 +35,8 @@ public class SuccessRateScoringFactor implements DispatcherScoringFactor {
     }
 
     @Override
-    public double score(Dispatcher candidate, List<Dispatcher> allCandidates, Map<Long, Double> avgDeliveryDaysByDispatcher) {
+    public double score(Dispatcher candidate, List<Dispatcher> allCandidates,
+            Map<Long, Double> avgDeliveryDaysByDispatcher) {
         long successCount = dispatchOrderRepository
                 .countByDispatcherDispatcherIdAndStatusIn(candidate.getDispatcherId(), SUCCESS_STATUSES);
         long failCount = dispatchOrderRepository
