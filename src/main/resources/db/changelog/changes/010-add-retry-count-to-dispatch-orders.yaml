@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-add-retry-count-to-dispatch-orders
+      author: passdispatch
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: dispatch_orders
+                columnName: retry_count
+      changes:
+        - addColumn:
+            tableName: dispatch_orders
+            columns:
+              - column:
+                  name: retry_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false

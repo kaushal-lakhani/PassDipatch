@@ -1,0 +1,10 @@
+target/
+client/node_modules/
+client/dist/
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+.idea/
+*.excalidraw
